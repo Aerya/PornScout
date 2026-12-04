@@ -27,6 +27,7 @@ PornScout is not a BitTorrent client, a tracker, or a centralized indexer.
 - Compares releases with content already present in BitTorrent clients.
 - Supports multiple clients and multiple instances of the same client.
 - Configurable default client plus manual target selection when sending a release.
+- Hydranos support with engine selection in each client profile’s settings.
 - Upgrade preferences: resolution, optional maximum size, preferred codecs, sources and optional minimum seeders.
 - Static or dynamic categories / tags / labels (`PornScout`, tracker, resolution, codec, source).
 - Trackers can be enabled or disabled individually.
@@ -52,6 +53,7 @@ PornScout does not bypass authentication, invitations or access restrictions. To
 ## BitTorrent clients
 
 - qBitTorrent
+- [Hydranos](https://github.com/Kheopsian/Hydranos), through its qBittorrent-compatible API, with engine selection.
 - rTorrent / ruTorrent
 - Transmission
 - Deluge

@@ -27,6 +27,7 @@ PornScout n’est ni un client BitTorrent, ni un tracker, ni un indexeur central
 - Comparaison avec les contenus déjà présents dans les clients BitTorrent.
 - Plusieurs clients et plusieurs instances du même client configurables en parallèle.
 - Client par défaut + choix manuel de la destination lors d’un envoi.
+- Prise en charge d’Hydranos avec sélection du moteur dans la configuration de chaque profil client.
 - Préférences d’upgrade : résolution, taille maximale optionnelle, codecs, sources et seeders minimum.
 - Catégories / tags / labels statiques ou dynamiques (`PornScout`, tracker, résolution, codec, source).
 - Trackers activables individuellement.
@@ -52,6 +53,7 @@ PornScout ne contourne aucune authentification, invitation ou restriction d’ac
 ## Clients BitTorrent
 
 - qBitTorrent
+- [Hydranos](https://github.com/Kheopsian/Hydranos), via son API compatible qBittorrent, avec sélection du moteur.
 - rTorrent / ruTorrent
 - Transmission
 - Deluge
