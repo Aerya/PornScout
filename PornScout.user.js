@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PornScout
 // @namespace    aerya-qbit-direct
-// @version      3.5.6
+// @version      3.5.6.2
 // @description  Adult release quality checker, multi-client BitTorrent helper and cross-tracker scout.
 // @homepageURL   https://github.com/Aerya/PornScout
 // @supportURL    https://github.com/Aerya/PornScout/issues
@@ -40,7 +40,7 @@
 (function () {
     "use strict";
 
-    const SCRIPT_VERSION = "3.5.6";
+    const SCRIPT_VERSION = "3.5.6.2";
     const STORAGE_KEY = "qbit-direct-config-v2";
     const UI_LANG_KEY = "pornscout-ui-language";
     const CONFIG_VIEW_KEY = "pornscout-config-view";
@@ -225,8 +225,8 @@
         fr: {
             configTitle: "Configuration PornScout",
             configIntro: "Configuration locale du navigateur. Les informations de connexion au client BitTorrent restent dans le stockage local du gestionnaire de userscripts.",
-            qbitUrl: "URL de la WebUI qBitTorrent",
-            apiKey: "Clé API qBitTorrent ≥ 5.2",
+            qbitUrl: "URL de la WebUI qBitTorrent / Hydranos",
+            apiKey: "Clé API qBitTorrent ≥ 5.2 / Hydranos",
             show: "Afficher",
             hide: "Masquer",
             minimumResolution: "Résolution minimale",
@@ -323,8 +323,8 @@
         en: {
             configTitle: "PornScout Settings",
             configIntro: "Local browser configuration. BitTorrent client connection details stay in the userscript manager local storage.",
-            qbitUrl: "qBitTorrent WebUI URL",
-            apiKey: "qBitTorrent API key ≥ 5.2",
+            qbitUrl: "qBitTorrent / Hydranos WebUI URL",
+            apiKey: "qBitTorrent ≥ 5.2 / Hydranos API key",
             show: "Show",
             hide: "Hide",
             minimumResolution: "Minimum resolution",
@@ -489,6 +489,7 @@
             name: "",
             clientType: type,
             color: CLIENT_COLORS[index % CLIENT_COLORS.length],
+            hydranosEngine: "",
 
             qbitUrl: "",
             apiKey: "",
@@ -528,6 +529,7 @@
                 ? profile.color
                 : CLIENT_COLORS[index % CLIENT_COLORS.length],
 
+            hydranosEngine: String(profile.hydranosEngine || "").trim(),
             qbitUrl: normalizeBaseUrl(profile.qbitUrl || ""),
             rtorrentUrl: normalizeRpcUrl(profile.rtorrentUrl || ""),
             transmissionUrl: normalizeTransmissionUrl(profile.transmissionUrl || ""),
@@ -1888,8 +1890,17 @@
                                        placeholder="qbt_…"
                                        value="${escapeHtml(profile.apiKey || "")}">
                             </div>
-                            <div class="qbd-field">
-                                <label>${escapeHtml(t("qbitCategory"))}</label>
+                           <div class="qbd-field qbd-field-full">
+                               <label>${UI_LANG === "fr" ? "Moteur Hydranos (optionnel)" : "Hydranos engine (optional)"}</label>
+                               <select data-client-field="hydranosEngine">
+                                   <option value="" ${!profile.hydranosEngine ? "selected" : ""}>${UI_LANG === "fr" ? "Automatique / qBitTorrent classique" : "Automatic / standard qBitTorrent"}</option>
+                                   ${profile.hydranosEngine ? `<option value="${escapeHtml(profile.hydranosEngine)}" selected>${escapeHtml(profile.hydranosEngine)}</option>` : ""}
+                               </select>
+                               <button type="button" class="qbd-btn" data-hydranos-engines="1">${UI_LANG === "fr" ? "Charger les moteurs Hydranos" : "Load Hydranos engines"}</button>
+                               <div class="qbd-pref-hint" data-hydranos-status aria-live="polite"></div>
+                           </div>
+                           <div class="qbd-field">
+                               <label>${escapeHtml(t("qbitCategory"))}</label>
                                 <input type="text" data-client-field="qbitCategory"
                                        value="${escapeHtml(profile.qbitCategory || "")}">
                             </div>
@@ -2472,7 +2483,43 @@
                     });
                 });
 
-                const status = $("#qbd-cfg-status");
+                overlay.querySelectorAll("[data-hydranos-engines]").forEach(button => {
+                   button.addEventListener("click", async () => {
+                       const card = button.closest("[data-client-index]");
+                       const field = card.querySelector('[data-client-field="hydranosEngine"]');
+                       const message = card.querySelector("[data-hydranos-status]");
+                       const profile = Object.fromEntries([...card.querySelectorAll("[data-client-field]")]
+                           .map(input => [input.dataset.clientField, input.value]));
+                       if (!hasQbitConfig(profile)) {
+                           message.textContent = t("clientRequired");
+                           return;
+                       }
+                       button.disabled = true;
+                       message.textContent = t("testing");
+                       try {
+                           const engines = await listHydranosEngines(profile);
+                           const previous = field.value;
+                           const found = engines.some(engine => engine.id === previous);
+                           field.replaceChildren(new Option(UI_LANG === "fr" ? "Automatique / qBitTorrent classique" : "Automatic / standard qBitTorrent", ""));
+                           for (const engine of engines) {
+                               field.add(new Option(engine.role ? `${engine.id} (${engine.role})` : engine.id, engine.id));
+                           }
+                           if (previous && !found) {
+                               field.add(new Option(previous + (UI_LANG === "fr" ? " (indisponible)" : " (unavailable)"), previous));
+                           }
+                           field.value = previous;
+                           message.textContent = previous && !found
+                               ? (UI_LANG === "fr" ? "Moteur enregistré introuvable : sélectionne un autre moteur." : "Saved engine not found: choose another engine.")
+                               : `${engines.length} ${UI_LANG === "fr" ? "moteur(s) détecté(s)" : "engine(s) found"}`;
+                       } catch (error) {
+                           message.textContent = (UI_LANG === "fr" ? "Impossible de charger les moteurs : " : "Unable to load engines: ") + error.message;
+                       } finally {
+                           button.disabled = false;
+                       }
+                   });
+               });
+
+               const status = $("#qbd-cfg-status");
 
                 $("#qbd-cfg-layout-toggle")?.addEventListener("click", () => {
                     CONFIG_VIEW = CONFIG_VIEW === "ultrawide"
@@ -2601,6 +2648,8 @@
     function qbitHeaders(config = CONFIG, extra = {}) {
         return {
             Authorization: "Bearer " + String(config.apiKey || "").trim(),
+            // Hydranos exposes the qBittorrent API with X-Api-Key authentication.
+            "X-Api-Key": String(config.apiKey || "").trim(),
             ...extra
         };
     }
@@ -2630,6 +2679,15 @@
         });
 
         return response;
+    }
+
+    async function listHydranosEngines(config) {
+        const response = await qbitGet("/api/engines", config);
+        const engines = JSON.parse(response.responseText);
+        if (!Array.isArray(engines) || !engines.every(e => e && typeof e.id === "string" && e.id.trim())) {
+            throw new Error("Invalid Hydranos engine list");
+        }
+        return engines;
     }
 
     async function testQbit(config = CONFIG) {
@@ -3592,9 +3650,9 @@
                     throw new Error("Torrent envoyé mais introuvable dans qBitTorrent");
                 }
 
-                if (config.forceStart) {
-                    await forceStart(found.hash, config);
-                }
+               if (config.forceStart && !config.hydranosEngine) {
+                   await forceStart(found.hash, config);
+               }
 
                 return {
                     duplicate: false,
@@ -6443,10 +6501,22 @@
     async function uploadTorrent(buffer, filename, config = CONFIG, context = {}) {
         const blob = new Blob([buffer], { type: "application/x-bittorrent" });
 
+        const engine = String(config.hydranosEngine || "").trim();
+        if (engine) {
+            const engines = await listHydranosEngines(config);
+            if (!engines.some(item => item.id === engine)) {
+                throw new Error(`Hydranos: moteur introuvable / engine not found: ${engine}`);
+            }
+        }
         await ensureQbitOrganization(config, context);
 
         const form = new FormData();
         form.append("torrents", blob, filename);
+
+        if (engine) {
+            form.append("engine", engine);
+            form.append("paused", config.forceStart ? "false" : "true");
+        }
 
         const category = String(config.qbitCategory || "").trim();
         if (category) {
